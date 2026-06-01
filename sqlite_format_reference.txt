@@ -1,0 +1,99 @@
+
+SQLite Page and Cell Format Reference
+=====================================
+
+GENERAL:
+- SQLite database file begins with a 100-byte file header.
+- Page 1 starts at offset 100.
+- Page size is stored in bytes 16–17 of the file (2-byte big-endian).
+- The page structure differs slightly for page 1 (due to the file header).
+
+PAGE HEADER (for page 1, offset 100+):
+-------------------------------------
+Offset from start of page:
+0      | 1 byte  | Page type (0x0D for table b-tree leaf page)
+1–2    | 2 bytes | First freeblock offset
+3–4    | 2 bytes | Number of cells on the page (N)
+5–6    | 2 bytes | Start of cell content area
+7      | 1 byte  | Number of fragmented free bytes
+8..    | 2*N     | Cell pointer array (2-byte big-endian offsets to each cell)
+
+CELL POINTER ARRAY:
+-------------------
+- Begins at offset 8 in the page
+- Each entry is 2 bytes (big-endian)
+- Points to the offset (relative to start of the page) of the corresponding cell in the page
+
+CELL FORMAT (table b-tree leaf cell):
+-------------------------------------
+Each cell contains:
+[ record_size (varint) ]
+[ rowid        (varint) ]
+[ record       (header + body) ]
+
+RECORD FORMAT:
+==============
+The record stores a row of the sqlite_schema table.
+
+HEADER:
+- Starts with header_size (varint): total size of the header including this varint
+- Then follows a sequence of serial types (one per column):
+    Each serial type is a varint that describes the type and length of that column in the body
+
+BODY:
+- After header, column values are stored in order, each interpreted based on its serial type
+
+SERIAL TYPE CODES:
+------------------
+ 0 = NULL
+ 1 = 1-byte signed integer
+ 2 = 2-byte signed integer
+ 3 = 3-byte signed integer
+ 4 = 4-byte signed integer
+ 5 = 6-byte signed integer
+ 6 = 8-byte signed integer
+ 7 = IEEE float (8 bytes)
+ 8 = Integer constant 0
+ 9 = Integer constant 1
+ 12+2*N (even) = BLOB of N bytes
+ 13+2*N (odd) = TEXT string of N bytes (UTF-8)
+
+TEXT EXAMPLE: serial type 27 → (27 - 13)/2 = 7 → 7-byte UTF-8 string
+
+TABLE SCHEMA:
+-------------
+The schema is in the 'sqlite_schema' table. Important columns:
+- type (col 0): "table", "index", etc.
+- name (col 1): name of the object
+- tbl_name (col 2): table name
+- rootpage (col 3): root page number
+- sql (col 4): CREATE TABLE ... statement
+
+
+B-TREE INTERIOR PAGE FORMAT (0x05):
+-----------------------------------
+Offset from start of page:
+0      | 1 byte  | Page type (0x05 for table b-tree interior page)
+1–2    | 2 bytes | First freeblock offset
+3–4    | 2 bytes | Number of cells on the page (N)
+5–6    | 2 bytes | Start of cell content area
+7      | 1 byte  | Number of fragmented free bytes
+8–11   | 4 bytes | Rightmost pointer (page number)
+12..   | cell ptr array + cells (each cell is an index entry)
+
+INTERIOR CELL FORMAT:
+---------------------
+Each cell in interior page contains:
+[ left_child_page (4 bytes) ]
+[ rowid (varint) ]  -- only for tables, not indexes
+
+INDEX LEAF CELL FORMAT (0x0a):
+---------------------
+[ Payload Size ]         : varint
+[ Record (key+rowid) ]   : header + values
+
+INDEX INTERIOR CELL FORMAT (0x02):
+---------------------
+[ Left child page number ] : 4 bytes
+[ Payload Size ]         : varint
+[ Record (key+rowid) ]   : record format of indexed columns only

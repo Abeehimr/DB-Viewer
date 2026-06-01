@@ -1,0 +1,7 @@
+python3 src/main.py db/sample.db .dbinfo
+python3 src/main.py db/sample.db .tables
+python3 src/main.py db/sample.db "SELECT COUNT(*) FROM apples"
+python3 src/main.py db/companies.db "SELECT id,name FROM companies"
+python3 src/main.py db/sample.db "SELECT name, color FROM apples WHERE color = 'Yellow'"
+python3 src/main.py db/superheroes.db "SELECT id, name FROM superheroes WHERE eye_color = 'Pink Eyes'"
+python3 src/main.py db/companies.db "SELECT id, name FROM companies WHERE country = 'eritrea'"
